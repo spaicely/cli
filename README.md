@@ -30,6 +30,7 @@ spaicely serve --build         # look at it on http://localhost:4000
 spaicely deploy --dry-run      # what would change compared to the live site
 spaicely deploy                # build and upload a new version
 spaicely publish               # put the newest version live (asks first)
+spaicely sites create "My shop"   # prints the site number and the next command
 spaicely rollback              # bring back the version that was live before
 spaicely versions
 spaicely domains search bakkerijjansen -e nl,com   # no sign-in needed; --verify asks the registry
@@ -52,6 +53,11 @@ dir = "_site"                  # the folder that goes up
 build = "bundle exec jekyll build"
 ignore = ["*.map", "drafts/**"]
 ```
+
+A first site has 14 free days. Publishing works, but the site is only visible through a preview link for you
+(valid a day), and it goes live once a plan is chosen in the dashboard. `sites create`, `publish`, `versions` and
+`sites` print the preview link and the plan link when there is one; with `--json` they are the fields
+`preview_url`, `payment_required`, `waiting_for_payment` and `subscription_url`.
 
 Add `--json` before any command for machine-readable output. Exit codes: 0 done, 1 failed, 2 wrong use,
 3 not signed in, 5 conflict while publishing.

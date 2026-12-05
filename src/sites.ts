@@ -1,8 +1,9 @@
 import type { Spaicely } from "./client.js";
 import { CliError, EXIT } from "./errors.js";
 import { t } from "./i18n.js";
+import type { SiteNotices } from "./notices.js";
 
-export interface SiteEntry {
+export interface SiteEntry extends SiteNotices {
   id: number;
   name: string;
   status: string;

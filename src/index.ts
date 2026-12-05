@@ -11,6 +11,7 @@ import { CliError, EXIT } from "./errors.js";
 import { humanSize } from "./files.js";
 import { setLocale, t } from "./i18n.js";
 import { confirm, jsonMode, result, say, setJson } from "./output.js";
+import { noticeLines, type SiteNotices } from "./notices.js";
 import { publish, versions } from "./publish.js";
 import { serve } from "./serve.js";
 import { resolveSite, whoami, type SiteEntry } from "./sites.js";
@@ -73,9 +74,10 @@ sites
   .action(() =>
     withSpaicely(async (spaicely) => {
       const me = await whoami(spaicely);
-      const lines = me.sites.map((site) => {
+      const lines = me.sites.flatMap((site) => {
         const domains = site.domains.map((domain) => domain.name).join(", ");
-        return `${String(site.id).padStart(5)}  ${site.name}${domains ? `  (${domains})` : ""}  ${site.role}`;
+        const line = `${String(site.id).padStart(5)}  ${site.name}${domains ? `  (${domains})` : ""}  ${site.role}`;
+        return [line, ...noticeLines(site).map((notice) => `       ${notice}`)];
       });
       result(lines.join("\n"), me.sites);
     }),
@@ -86,8 +88,10 @@ sites
   .description("make a new, empty site")
   .action((name: string) =>
     withSpaicely(async (spaicely) => {
-      const { summary, data } = await spaicely.call("sites.create", { name });
-      result(summary, data);
+      const { data } = await spaicely.call<SiteNotices & { site_id: number; name: string }>("sites.create", { name });
+      const next = `spaicely init --site ${data.site_id}`;
+      const lines = [t("site_created", { id: data.site_id, name: data.name }), t("site_next", { id: data.site_id }), ...noticeLines(data)];
+      result(lines.join("\n"), { ...data, next });
     }),
   );
 
@@ -188,7 +192,7 @@ program
         (version) =>
           `${String(version.number).padStart(4)}  ${version.status.padEnd(10)} ${String(version.files).padStart(5)} files ${humanSize(version.bytes).padStart(9)}  ${localTime(version.created_at)}  ${version.created_by ?? ""}${version.client ? ` (${version.client})` : ""}`,
       );
-      result(lines.join("\n"), listed);
+      result([...lines, ...noticeLines(listed)].join("\n"), listed);
     }),
   );
 
@@ -403,8 +407,10 @@ async function publishVersion(spaicely: Spaicely, site: SiteEntry, target: { dep
     result(t("aborted"), { published: false });
     return;
   }
-  const { version, live } = await publish(spaicely, site.id, target);
-  result(t(live ? "published" : "publish_slow", { number: version.number }), { published: live, deployment: version });
+  const { version, live, notices } = await publish(spaicely, site.id, target);
+  const waiting = Boolean(notices.waiting_for_payment);
+  const head = t(live ? "published" : waiting ? "publish_waiting" : "publish_slow", { number: version.number });
+  result([head, ...noticeLines(notices)].join("\n"), { published: live, deployment: version, ...notices });
 }
 
 program.parseAsync().catch((error: unknown) => {
